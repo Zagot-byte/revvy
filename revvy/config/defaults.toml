@@ -1,0 +1,84 @@
+[llm]
+provider = "ollama"
+model = ""
+ctx = 0
+parallel = 0
+timeout_s = 600
+retries = 3
+temperature = 0.2
+seed = 0
+think_episode = false
+think_overview = true
+tools_native = "auto"
+structured = "auto"
+
+[llm.ollama]
+host = "http://localhost:11434"
+keep_alive = "30m"
+
+[llm.openai]
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+extra_headers = {}
+
+[llm.anthropic]
+base_url = "https://api.anthropic.com"
+api_key_env = "ANTHROPIC_API_KEY"
+version = "2023-06-01"
+max_tokens = 4096
+
+[llm.replay]
+trail = ""
+
+[budget]
+min_ctx = 8192
+brief_frac = 0.03
+decomp_frac = 0.33
+callees_frac = 0.12
+strings_frac = 0.04
+hard_stop_frac = 0.85
+out_tokens = 0
+chars_per_token = 3.5
+
+[agent]
+max_functions = 500
+max_tool_calls = 8
+scope = "reachable"
+locals = "top"
+locals_top_n = 8
+detail = "normal"
+hint = ""
+auto_notes = true
+repair_turns = 1
+
+[extract]
+ghidra_dir = ""
+r2_bin = "r2"
+jobs = 1
+analysis_timeout_s = 1800
+decomp_timeout_s = 60
+max_cpu = 0
+jvm_max_mem = ""
+
+[ingest]
+max_depth = 2
+max_files = 10000
+max_total_bytes = 2147483648
+max_ratio = 200
+unpack_packers = true
+seven_zip_bin = "7z"
+upx_bin = "upx"
+
+[output]
+dir = "./revvy-out"
+mermaid_max_nodes = 50
+svg_engine = "auto"
+rewrite = true
+apply_ghidra = true
+
+[privacy]
+remote = "ask"
+
+[ui]
+color = "auto"
+json_events = false
