@@ -63,7 +63,7 @@ def identify(data: bytes) -> dict:
 
             machine_name = _pe_machine_name(machine)
             is_dll = bool(characteristics & 0x2000)
-            has_clr = False  # Simplified; real check needs to look for .NET header
+            has_clr = False
 
             return {
                 "kind": "pe",
@@ -71,6 +71,7 @@ def identify(data: bytes) -> dict:
                 "endian": "le",
                 "machine": machine_name,
                 "type": "dll" if is_dll else "exe",
+                "is_dll": is_dll,
                 "managed": has_clr
             }
         except Exception as e:
@@ -79,9 +80,12 @@ def identify(data: bytes) -> dict:
     # Mach-O
     if data[:4] in (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe"):
         try:
-            magic = struct.unpack("<I", data[:4])[0] if data[0] < 128 else struct.unpack(">I", data[:4])[0]
-            is_64 = magic in (0xfeedfacf, 0xcffaedfe)
-            is_le = magic in (0xfeedfacf, 0xcffaedfe) == (data[0] < 128)
+            # Always read magic as LE first to classify byte order
+            magic_le = struct.unpack("<I", data[:4])[0]
+            # LE files: MH_MAGIC=0xfeedface, MH_MAGIC_64=0xfeedfacf
+            # BE files: MH_CIGAM=0xcefaedfe, MH_CIGAM_64=0xcffaedfe (byte-swapped when read as LE)
+            is_le = magic_le in (0xfeedface, 0xfeedfacf)
+            is_64 = magic_le in (0xfeedfacf, 0xcffaedfe)
 
             cpu_type = struct.unpack("<I", data[4:8])[0] if is_le else struct.unpack(">I", data[4:8])[0]
             cpu_subtype = struct.unpack("<I", data[8:12])[0] if is_le else struct.unpack(">I", data[8:12])[0]

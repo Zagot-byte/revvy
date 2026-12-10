@@ -16,3 +16,8 @@ revvy = "revvy.cli:main"
 
 [tool.flit.module]
 name = "revvy"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
