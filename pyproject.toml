@@ -1,0 +1,18 @@
+[build-system]
+requires = ["flit_core >=3.2,<4"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "revvy"
+version = "0.1.0"
+description = "Local-model reverse-engineering agent driven by Ghidra/r2"
+authors = [{name = "revvy", email = "noreply@example.com"}]
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+revvy = "revvy.cli:main"
+
+[tool.flit.module]
+name = "revvy"
