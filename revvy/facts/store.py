@@ -97,10 +97,42 @@ class FileStore:
         import os
         os.replace(tmp, path)
 
+    def name_map(self) -> dict:
+        """Return {name: addr} for all functions with non-default names and applied names."""
+        nm = {}
+        for f in self.functions():
+            addr = f.get("addr", "")
+            name = f.get("name", "")
+            if name and not name.startswith("FUN_"):
+                nm[name] = addr
+            # Applied name from note
+            note = self.note(addr)
+            if note and note.get("name"):
+                nm[note["name"]] = addr
+        return nm
+
+    def resolve(self, target: str) -> str | None:
+        """Resolve target (addr, name, import name) to canonical addr."""
+        from revvy.tools.resolve import resolve as _resolve
+        return _resolve(self, target)
+
+    def frontier(self) -> dict:
+        """Return frontier.json."""
+        path = self.work_dir / "frontier.json"
+        return json.loads(path.read_text()) if path.exists() else {}
+
+    def noise(self) -> dict:
+        """Return noise.json."""
+        path = self.work_dir / "noise.json"
+        return json.loads(path.read_text()) if path.exists() else {}
+
+
 def _canon_addr(addr: str) -> str:
     """Canonicalize address: 0x + lowercase hex, no padding."""
     if isinstance(addr, str):
-        addr = addr.lstrip("0x").lower()
-        if not addr.startswith("0x"):
-            addr = "0x" + addr
-    return addr
+        s = addr.strip()
+        if s.lower().startswith("0x"):
+            s = s[2:]
+        s = s.lstrip("0") or "0"
+        return "0x" + s.lower()
+    return str(addr)
