@@ -20,6 +20,7 @@ import ghidra.program.model.data.*;
 import ghidra.program.model.listing.*;
 import ghidra.program.model.mem.*;
 import ghidra.program.model.pcode.*;
+import ghidra.program.model.scalar.Scalar;
 import ghidra.program.model.symbol.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -57,6 +58,7 @@ public class GhidraDump extends GhidraScript {
         decompiler.openProgram(currentProgram);
 
         try {
+            recoverMain();
             writeProgram();
             int fnCount = writeFunctions();
             writeStrings();
@@ -65,6 +67,43 @@ public class GhidraDump extends GhidraScript {
             writeDone(fnCount);
         } finally {
             decompiler.closeProgram();
+        }
+    }
+
+    // Stripped ELF: entry passes main as a pointer to __libc_start_main, so Ghidra
+    // leaves it as a LAB_. Make it a function named main so the callgraph reaches it.
+    private void recoverMain() throws Exception {
+        FunctionManager fm = currentProgram.getFunctionManager();
+        if (!getGlobalFunctions("main").isEmpty()) return;
+        for (Function fn : fm.getFunctions(true)) {
+            String n = fn.getName();
+            if (!n.equals("entry") && !n.equals("_start")) continue;
+            boolean callsLibcStart = false;
+            for (Function callee : fn.getCalledFunctions(monitor)) {
+                if (callee.getName().contains("libc_start_main")) callsLibcStart = true;
+            }
+            if (!callsLibcStart) continue;
+            InstructionIterator it = currentProgram.getListing().getInstructions(fn.getBody(), true);
+            while (it.hasNext()) {
+                Instruction insn = it.next();
+                if (insn.getFlowType().isCall()) break;
+                for (Reference ref : insn.getReferencesFrom()) {
+                    Address to = ref.getToAddress();
+                    MemoryBlock blk = currentProgram.getMemory().getBlock(to);
+                    if (blk == null || !blk.isExecute()) continue;
+                    Function existing = fm.getFunctionAt(to);
+                    if (existing == null) {
+                        disassemble(to);
+                        existing = createFunction(to, "main");
+                    } else if (existing.getName().startsWith("FUN_")) {
+                        existing.setName("main", SourceType.ANALYSIS);
+                    }
+                    if (existing != null) {
+                        println("GhidraDump: recovered main at " + to);
+                        return;
+                    }
+                }
+            }
         }
     }
 
@@ -357,7 +396,12 @@ public class GhidraDump extends GhidraScript {
         FunctionManager fm = currentProgram.getFunctionManager();
 
         // Collect external functions
-        for (ExternalLocation el : (Iterable<ExternalLocation>) () -> em.getExternalLocations(null)) {
+        List<ExternalLocation> extLocs = new ArrayList<>();
+        for (String libName : em.getExternalLibraryNames()) {
+            ExternalLocationIterator it = em.getExternalLocations(libName);
+            while (it.hasNext()) extLocs.add(it.next());
+        }
+        for (ExternalLocation el : extLocs) {
             JsonObject imp = new JsonObject();
             imp.addProperty("name", el.getLabel());
             String lib = el.getLibraryName();
@@ -388,7 +432,7 @@ public class GhidraDump extends GhidraScript {
         JsonArray arr = new JsonArray();
         SymbolTable st = currentProgram.getSymbolTable();
 
-        for (Symbol sym : (Iterable<Symbol>) () -> st.getSymbols(currentProgram.getMemory())) {
+        for (Symbol sym : st.getAllSymbols(true)) {
             if (!sym.isExternalEntryPoint()) continue;
             JsonObject e = new JsonObject();
             e.addProperty("name", sym.getName());
@@ -438,8 +482,7 @@ public class GhidraDump extends GhidraScript {
     private String getLibraryMatch(Function func) {
         // Check for Function ID bookmark
         ghidra.program.model.listing.BookmarkManager bm = currentProgram.getBookmarkManager();
-        for (ghidra.program.model.listing.Bookmark b : (Iterable<ghidra.program.model.listing.Bookmark>)
-             () -> bm.getBookmarksIterator(func.getEntryPoint())) {
+        for (ghidra.program.model.listing.Bookmark b : bm.getBookmarks(func.getEntryPoint())) {
             if ("Analysis".equals(b.getTypeString()) && b.getComment() != null &&
                 b.getComment().contains("Function ID")) {
                 return b.getComment();
@@ -458,11 +501,4 @@ public class GhidraDump extends GhidraScript {
         return sb.toString();
     }
 
-    private String getGhidraVersion() {
-        try {
-            return ghidra.GhidraApplicationLayout.class.getPackage().getImplementationVersion();
-        } catch (Exception e) {
-            return "unknown";
-        }
-    }
 }
