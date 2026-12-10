@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "binary": {"name": "hello", "sha256": "placeholder"},
+    "format": {"kind": "elf", "bits": 64, "endian": "le", "machine": "x86_64", "type": "DYN"}
+  },
+  "functions": [
+    {"addr": "0x1234", "name": "main",        "size": 60, "n_instructions": 15},
+    {"addr": "0x1200", "name": "xor_byte",    "size": 20, "n_instructions": 6},
+    {"addr": "0x1218", "name": "print_msg",   "size": 32, "n_instructions": 8}
+  ],
+  "callgraph": [
+    {"from": "0x1234", "to": "0x1200", "kind": "call"},
+    {"from": "0x1234", "to": "0x1218", "kind": "call"}
+  ],
+  "strings": [
+    {"addr": "0x2000", "value": "Hello, world!", "size": 14, "type": "ascii"}
+  ]
+}
