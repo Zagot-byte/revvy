@@ -79,7 +79,7 @@ def run(binary_path: str, config: dict, progress, trail) -> int:
     progress.stage("ingest")
     binary_to_analyse = str(binary)
     try:
-        from revvy.ingest.unpack import unpack
+        from revvy.ingest.unpack import unpack_archive as unpack
         arc_kind = None
         try:
             with open(str(binary), "rb") as _f:
@@ -135,7 +135,7 @@ def run(binary_path: str, config: dict, progress, trail) -> int:
     # ── Stage: ghidra ─────────────────────────────────────────────────────────
     progress.stage("ghidra")
     stamp_gh = _stamp(work_dir, "ghidra")
-    ghidra_done = work_dir / "ghidra" / "done.json"
+    ghidra_done = work_dir / "ghidra_raw" / "done.json"
     if not stamp_gh.is_stale(binary_to_analyse) and ghidra_done.exists():
         progress.stage_skip("ghidra")
     else:
@@ -144,10 +144,12 @@ def run(binary_path: str, config: dict, progress, trail) -> int:
             try:
                 from revvy.extract.ghidra_run import run as _ghidra_run
                 gh_result = _ghidra_run(binary_to_analyse, str(work_dir), config)
+                if gh_result.get("error"):
+                    raise RuntimeError(gh_result["error"])
                 stamp_gh.write(binary_to_analyse)
                 meta.setdefault("tools", {})["ghidra"] = gh_result.get("ghidra_version", "?")
                 (work_dir / "meta.json").write_text(json.dumps(meta, indent=2))
-                progress.stage_done("ghidra", f"{gh_result.get('n_functions', 0)} functions decompiled")
+                progress.stage_done("ghidra", f"{gh_result.get('functions', 0)} functions decompiled")
             except Exception as e:
                 trail.error("ghidra", type(e).__name__, str(e), traceback.format_exc())
                 progress.warn(f"ghidra: {e} — will use r2-only mode")
@@ -165,9 +167,11 @@ def run(binary_path: str, config: dict, progress, trail) -> int:
     else:
         try:
             from revvy.extract.normalise import normalise
-            normalise(str(work_dir), config)
+            n_result = normalise(str(work_dir), config) or {}
+            if n_result.get("error"):
+                raise RuntimeError(n_result["error"])
             stamp_n.write_mtime(max(r2_mtime, gh_mtime))
-            fn_count = len(json.loads((work_dir / "functions_index.json").read_text())) if (work_dir / "functions_index.json").exists() else 0
+            fn_count = len(store.functions())
             progress.stage_done("normalise", f"{fn_count} functions")
         except Exception as e:
             trail.error("normalise", type(e).__name__, str(e), traceback.format_exc())
@@ -197,7 +201,7 @@ def run(binary_path: str, config: dict, progress, trail) -> int:
     # ── Stage: provider init ──────────────────────────────────────────────────
     try:
         from revvy.llm.factory import make_provider
-        provider = make_provider(config, trail_path=str(work_dir / "trail.jsonl"))
+        provider = make_provider(config)
         # Detect ctx_max
         ctx = _resolve_ctx(provider, config)
     except Exception as e:

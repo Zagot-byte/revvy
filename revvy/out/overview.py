@@ -56,15 +56,18 @@ def run_overview(store, provider, budget: Budget, clusters: list[dict],
 
     # Build prompt
     overview_tpl = _load_overview_prompt()
+    entry_row = next((r for r in notes_rows if " main " in r or " entry " in r), "")
     context = {
-        "binary": name,
-        "n_functions": len(funcs_index),
-        "n_analysed": len(notes_rows),
-        "n_clusters": len(clusters),
-        "notes": "\n".join(notes_rows[:80]) or "(none)",
+        "brief": (f"BINARY: {name} · {len(funcs_index)} functions, "
+                  f"{len(notes_rows)} analysed, {len(clusters)} parts\nNOTES:\n"
+                  + ("\n".join(notes_rows[:80]) or "(none)")),
+        "entry_note": entry_row or "(no note for entry)",
         "clusters": "\n".join(cluster_rows) or "(none)",
+        "hint": "",
     }
-    prompt = overview_tpl.format(**context)
+    prompt = overview_tpl
+    for key, val in context.items():
+        prompt = prompt.replace("{" + key + "}", val)
 
     think = config.get("llm", {}).get("think_overview", True)
 

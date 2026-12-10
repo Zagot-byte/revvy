@@ -97,7 +97,7 @@ def label_clusters(clusters: list[dict], store, provider, budget, trail) -> list
         from revvy.agent.episode import _load_prompt
         cluster_tpl = _load_prompt("cluster.md", budget)
     except Exception:
-        cluster_tpl = "Label this cluster in 2-6 words: {members}"
+        cluster_tpl = "Label this cluster in {words} words:\n{member_notes}"
 
     labelled = []
     for cl in clusters:
@@ -112,7 +112,8 @@ def label_clusters(clusters: list[dict], store, provider, budget, trail) -> list
             summ = (note.get("summary", "")[:60] if note else "")
             rows.append(f"{addr} {fname} ({status}) {summ}")
 
-        prompt = cluster_tpl.format(members="\n".join(rows), n=len(members))
+        prompt = (cluster_tpl.replace("{member_notes}", "\n".join(rows))
+                  .replace("{words}", "2-6"))
 
         try:
             from revvy.llm.base import Message

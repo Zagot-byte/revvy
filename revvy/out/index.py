@@ -35,7 +35,7 @@ def write_outputs(out_dir: str, store, clusters: list, overview: dict,
 
     # ── call-graph diagram ────────────────────────────────────────────────────
     try:
-        from revvy.out.diagram import build_dot, render_svg, build_mermaid
+        from revvy.out.diagram import build_dot, render_svg, build_mermaid_overview
         dot_src = build_dot(store, clusters, config)
         dot_file = out / "callgraph.dot"
         dot_file.write_text(dot_src, encoding="utf-8")
@@ -44,10 +44,10 @@ def write_outputs(out_dir: str, store, clusters: list, overview: dict,
         svg_engine = config.get("output", {}).get("svg_engine", "auto")
         if svg_engine != "mermaid" and shutil.which("dot"):
             svg_path = out / "callgraph.svg"
-            if render_svg(str(dot_file), str(svg_path)):
+            if render_svg(dot_src, str(svg_path)):
                 written.append(str(svg_path))
         else:
-            mmd = build_mermaid(store, clusters, config)
+            mmd = build_mermaid_overview(clusters, store)
             mmd_file = out / "callgraph.mmd"
             mmd_file.write_text(mmd, encoding="utf-8")
             written.append(str(mmd_file))

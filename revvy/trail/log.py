@@ -84,6 +84,9 @@ class Trail:
         self._write({"ev": "error", "where": where, "exc_type": exc_type,
                      "message": message, "traceback": traceback[:4000]})
 
+    def emit(self, kind: str, data: dict):
+        self._write({"ev": kind, **data})
+
     def run_end(self, totals: dict, exit_code: int):
         self._write({"ev": "run_end", "totals": totals, "exit_code": exit_code})
 

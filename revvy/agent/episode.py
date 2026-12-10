@@ -126,7 +126,7 @@ def run_episode(addr: str, store, provider, budget: Budget,
         trail.llm_request(addr, "episode",
                           getattr(provider, 'name', '?'),
                           getattr(provider, 'model', '?'),
-                          req_hash, len(messages), [s["name"] for s in tool_schemas],
+                          req_hash, len(messages), [s["function"]["name"] for s in tool_schemas],
                           think, budget.turn_out_tokens)
         t0 = time.time()
         try:

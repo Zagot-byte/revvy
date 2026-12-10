@@ -205,7 +205,7 @@ def _cmd_run(args, cfg_file) -> int:
     out_dir = Path(config.get("output", {}).get("dir", "./revvy-out")) / sha
     out_dir.mkdir(parents=True, exist_ok=True)
     trail = Trail(str(out_dir))
-    progress = Progress(config)
+    progress = Progress(json_events=bool(config.get("ui", {}).get("json_events", False)))
 
     from revvy.driver import run as _run
     return _run(binary, config, progress, trail)
@@ -386,7 +386,7 @@ def _cmd_replay(args, cfg_file) -> int:
         return 1
 
     replay_trail = Trail(args.work_dir + ".replay")
-    progress = Progress(config)
+    progress = Progress(json_events=bool(config.get("ui", {}).get("json_events", False)))
     from revvy.driver import run as _run
     return _run(binary_path, config, progress, replay_trail)
 
